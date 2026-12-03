@@ -47,22 +47,33 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
 
-      - name: Install Android API 36 SDK and NDK
+      - name: Configure ANDROID_HOME and NDK_HOME
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
-          NDK_DIR=$(ls -d "$ANDROID_HOME/ndk/"* | sort -V | tail -n 1)
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_ROOT/ndk" ] || [ -z "$(ls -A "$SDK_ROOT/ndk" 2>/dev/null)" ]; then
+            yes | sdkmanager "ndk;27.2.12479018"
+          fi
+          NDK_DIR=$(ls -d "$SDK_ROOT/ndk/"* | sort -V | tail -n 1)
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "Using ANDROID_HOME=$SDK_ROOT and NDK_HOME=$NDK_DIR"
 
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Ensure gradlew is executable
-        run: chmod +x src-tauri/gen/android/gradlew
+      - name: Initialize Android project if missing and make gradlew executable
+        run: |
+          if [ ! -d "src-tauri/gen/android" ]; then
+            npx tauri android init
+          fi
+          chmod +x src-tauri/gen/android/gradlew
 
       - name: Build aarch64 debug APK
         run: npx tauri android build --debug --apk --target aarch64
