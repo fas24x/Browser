@@ -25,6 +25,10 @@ async fn browser_command(app: tauri::AppHandle, payload: String) -> Result<Strin
                     .jni_handle()
                     .exec(move |env, activity, _webview| {
                         let result = (|| -> Result<String, String> {
+                            if activity.is_null() {
+                                return Err("Android Activity is not available".to_string());
+                            }
+
                             let j_payload = env
                                 .new_string(&payload)
                                 .map_err(|e| format!("JNI new_string failed: {e}"))?;
@@ -37,13 +41,19 @@ async fn browser_command(app: tauri::AppHandle, payload: String) -> Result<Strin
                                     &[jni::objects::JValue::Object(&j_payload)],
                                 )
                                 .map_err(|e| {
-                                    let _ = env.exception_clear();
+                                    if env.exception_check().unwrap_or(false) {
+                                        let _ = env.exception_clear();
+                                    }
                                     format!("JNI call_method failed: {e}")
                                 })?;
 
                             let j_str_obj = j_ret
                                 .l()
                                 .map_err(|e| format!("JNI return value conversion failed: {e}"))?;
+                            if j_str_obj.is_null() {
+                                return Ok("{\"ok\":true}".to_string());
+                            }
+
                             let j_str = jni::objects::JString::from(j_str_obj);
                             let rust_str = env
                                 .get_string(&j_str)
