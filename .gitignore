@@ -7,10 +7,20 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Frontend build & dependencies
+node_modules/
+dist/
+dist-ssr/
 *.local
+
+# Rust & Android build outputs
+src-tauri/target/
+.gradle/
+**/.gradle/
+src-tauri/gen/android/app/build/
+src-tauri/gen/android/build/
+*.apk
+*.aab
 
 # Editor directories and files
 .vscode/*
